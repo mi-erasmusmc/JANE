@@ -24,13 +24,14 @@ JANE runs on two kinds of machine, backed by one shared library:
   `SearchService`, and response models. Used by both the indexer and the server.
 - **`jane_indexer`** (heavy box) — the `jane-index` command. Reads `PubMed.sqlite` plus
   freshly downloaded journal metadata, applies inclusion rules, and builds a **portable
-  Tantivy index directory**. Optionally packages it (`.tar.zst`) and uploads it to S3.
+  Tantivy index directory**. Optionally tars it (`jane-index.tar`) and uploads it via SFTP.
 - **`jane_server`** (lightweight box) — a FastAPI app that opens a local copy of the index
   and serves three faces over the same port: a **web UI**, a **REST API**, and an **MCP
-  endpoint**. It has an admin reload hook so a new index can be swapped in with no downtime.
+  endpoint**. It runs as a single Uvicorn worker, typically in a Docker container.
 
 The index is a plain directory, so building (expensive, monthly) and serving (cheap, always
-on) are fully decoupled: the heavy box builds and promotes; the lightweight box pulls and reloads.
+on) are fully decoupled: the heavy box builds and uploads `jane-index.tar`; a deploy (webhook) unpacks it on the
+lightweight box and restarts the container.
 
 
 Repository layout
@@ -43,7 +44,7 @@ packages/
   jane_server/    # FastAPI web UI + REST + MCP
 deploy/
   indexer/        # systemd unit + timer + env example for the heavy box
-  server/         # systemd units, Caddyfile, pull-index.sh, env example
+  server/         # container env example (the Dockerfile is at the repo root)
 tests/parity/     # legacy-vs-modern parity harness (cutover gate)
 legacy/           # original PHP/Java sources (reference only)
 MODERNIZATION_PLAN.md
@@ -62,7 +63,7 @@ Prerequisites
 - **[uv](https://docs.astral.sh/uv/)** — install with `curl -LsSf https://astral.sh/uv/install.sh | sh`
 - For building a full index: a **`PubMed.sqlite`** database (see Step 1) and outbound internet
   access to download journal metadata.
-- For production deploy: an **S3 bucket** (or S3-compatible store) and the `aws` CLI on both boxes.
+- For production deploy: SFTP credentials for the index upload, and Docker on the server.
 
 
 Quick start (local, end to end)
@@ -80,7 +81,7 @@ uv run jane-index --sqlite PubMed.sqlite --out ./index --limit 50000 --offline
 
 # 3. Run the server against that index.
 JANE_INDEX_PATH=./index \
-  uv run uvicorn jane_server.app:create_app --factory --port 8000
+  uv run python -m jane_server   # host/port from JANE_HOST / JANE_PORT (default 127.0.0.1:8000)
 
 # 4. In another terminal, try the REST API:
 curl -s localhost:8000/api/suggest_journals \
@@ -100,7 +101,8 @@ Detailed instructions
 Step 1 — Obtain the PubMed data (`PubMed.sqlite`)
 -------------------------------------------------
 
-The indexer reads a single SQLite database with one table, `pubmed_articles`:
+The indexer reads a single SQLite database with one table, `pubmed_articles`. The database is
+produced by [PubMedToSqlite](https://github.com/schuemie/PubMedToSqlite):
 
 ```sql
 CREATE TABLE pubmed_articles (
@@ -119,11 +121,10 @@ CREATE TABLE pubmed_articles (
 
 To produce it:
 
-1. Download the annual [MEDLINE / PubMed](https://www.nlm.nih.gov/databases/download/pubmed_medline.html)
-   baseline + daily update XML from the NLM.
-2. Load the XML into the `pubmed_articles` table above. The companion project
-   [MedlineXmlToDatabase](https://github.com/OHDSI/MedlineXmlToDatabase) performs this parse/load.
-3. Place the resulting file at the repo root as `PubMed.sqlite` for local testing, or on the
+1. Run the companion project
+   [PubMedToSqlite](https://github.com/schuemie/PubMedToSqlite) to download the XML files, parse them, and load them 
+   into the SQLite database.
+2Place the resulting file at the repo root as `PubMed.sqlite` for local testing, or on the
    indexing box at the path given by `JANE_SQLITE` (see Step 3).
 
 > The file is large (tens of GB) and is git-ignored. Full aggregation over it is slow — use
@@ -158,15 +159,14 @@ The `jane-index` command runs the full build pipeline:
    - **PMC embargo months** from the [PMC journal list](https://cdn.ncbi.nlm.nih.gov/pmc/home/jlist.csv)
    - **MEDLINE-indexed** ISSNs from NLM's [`J_Medline.txt`](https://ftp.ncbi.nlm.nih.gov/pubmed/J_Medline.txt) journal list
 3. Build the Tantivy index directory.
-4. Optionally package (`.tar.zst`) and upload to S3, and optionally promote it.
+4. Optionally tar the index as `jane-index.tar`, upload it via SFTP, and call the deploy webhook.
 
 ```bash
 # Full build with live metadata downloads:
 uv run jane-index --sqlite PubMed.sqlite --out index-$(date +%Y-%m)
 
-# Build, package, upload to S3, and promote (write current.txt) in one shot:
-uv run jane-index --sqlite /var/jane/PubMed.sqlite --out /var/jane/index-$(date +%Y-%m) \
-  --bucket jane-index --promote
+# Build, tar, and upload jane-index.tar via SFTP (JANE_SFTP_* env vars) in one shot:
+uv run jane-index --sqlite /var/jane/PubMed.sqlite --out /var/jane/index --upload
 ```
 
 Flags (all have `JANE_*` env-var equivalents):
@@ -175,9 +175,7 @@ Flags (all have `JANE_*` env-var equivalents):
 |------|---------|---------|---------|
 | `--sqlite` | `JANE_SQLITE` | `PubMed.sqlite` | Input database path |
 | `--out` | `JANE_INDEX_OUT` | `index` | Output index directory |
-| `--bucket` | `JANE_S3_BUCKET` | *(none)* | If set, package + upload to this S3 bucket |
-| `--version` | `JANE_INDEX_VERSION` | `YYYY-MM` | Version tag used in the S3 key |
-| `--promote` | — | off | Write `current.txt` pointer so servers pull this build |
+| `--upload` | — | off | Tar the index and upload `jane-index.tar` via SFTP |
 | `--offline` | — | off | Skip metadata downloads (everything not-OA / not-indexed) |
 | `--limit` | — | *(none)* | Cap rows read — for testing only |
 | `--heap` | — | `1_000_000_000` | Tantivy writer heap (bytes) |
@@ -191,16 +189,15 @@ Step 4 — Run the server
 -----------------------
 
 The server opens the index at `JANE_INDEX_PATH` and serves the web UI, REST API, and MCP
-endpoint on one port.
+endpoint on one port (`JANE_PORT`, default 8000; settings may also live in a `.env` file, see `.env.example`).
 
 ```bash
 # Development (one worker, index at ./index):
 JANE_INDEX_PATH=./index \
-  uv run uvicorn jane_server.app:create_app --factory --port 8000
+  uv run python -m jane_server   # host/port from JANE_HOST / JANE_PORT (default 127.0.0.1:8000)
 
-# Production (several workers, index behind the current symlink):
-JANE_INDEX_PATH=/var/jane/current \
-  uv run uvicorn jane_server.app:create_app --factory --host 127.0.0.1 --port 8000 --workers 4
+# Production: the Dockerfile at the repo root runs the same command with a single worker,
+# reading all settings from environment variables.
 ```
 
 Faces exposed:
@@ -208,10 +205,9 @@ Faces exposed:
 - **Web UI** — `GET /` (plus `POST /suggestions`, `/email`, `/export`, `GET /faq`)
 - **REST API** — under `/api` (see Step 5)
 - **MCP** — Streamable HTTP at `/mcp` (see Step 6)
-- **Admin** — `POST /admin/reload` to re-open the index after the symlink flips
 - **Static assets** — `/static`
 
-In production, static files are served by Caddy (see Step 9); `/static` here is the fallback.
+Static files are served by the app at `/static`.
 
 ### Keyword (structured) search
 
@@ -249,23 +245,22 @@ The `endpoint` field distinguishes every surface:
 - **MCP** — `mcp_suggest_journals`, `mcp_suggest_authors`, `mcp_find_similar_papers`,
   `mcp_find_author_emails`
 
-By default these lines go to the console (interleaved with uvicorn output). Set
-`JANE_METRICS_LOG` to write them to a dedicated rotating file instead (10 MB × 5 backups),
-isolated from the rest of the log stream:
+These lines go to the console and, when `JANE_LOG_DIR` is set, to `jane.log` in that directory
+(rotating, 10 MB × 5 backups) together with the rest of the application log:
 
 ```bash
-JANE_INDEX_PATH=./index JANE_METRICS_LOG=./jane-metrics.log \
-  uv run uvicorn jane_server.app:create_app --factory --port 8000
+JANE_INDEX_PATH=./index JANE_LOG_DIR=./logs \
+  uv run python -m jane_server
 ```
 
 Tally usage per feature with a one-liner, e.g.:
 
 ```bash
-grep -o 'endpoint=[a-z_]*' jane-metrics.log | sort | uniq -c | sort -rn
+grep -o 'endpoint=[a-z_]*' logs/jane.log | sort | uniq -c | sort -rn
 ```
 
 Because each line is timestamped, you can also restrict a count to a date range with
-`grep '^2026-10-30' jane-metrics.log` (or `awk` on the timestamp) before aggregating.
+`grep '^2026-10-30' logs/jane.log` (or `awk` on the timestamp) before aggregating.
 
 Step 5 — Use the REST API
 -------------------------
@@ -312,8 +307,9 @@ Step 6 — Use the MCP endpoint
 
 The MCP server (Streamable HTTP) is mounted at `/mcp` and exposes four tools:
 `suggest_journals`, `suggest_authors`, `find_similar_papers`, and `find_author_emails`
-(all open; the email tool keeps stricter per-IP rate limits and still requires co-authors
-for disambiguation).
+(all open; the email tool still requires co-authors for disambiguation). Requests are
+throttled in the app by a concurrency cap (`JANE_MCP_MAX_CONCURRENCY`) and a text length
+limit (`JANE_MCP_MAX_ABSTRACT_CHARS`); per-IP rate limiting is done by the reverse proxy.
 
 Point any MCP client at `http://<host>:8000/mcp`. Example with the Python MCP SDK:
 
@@ -365,42 +361,43 @@ It exits non-zero if the rank-overlap median or recall falls below the configure
 Step 9 — Production deployment
 ------------------------------
 
-Ready-to-adapt systemd units, a Caddyfile, and the pull script live under `deploy/`.
+The server runs as a single Uvicorn worker in a Docker container (the `Dockerfile` at the repo
+root); Apache on the server terminates HTTPS and applies the per-IP rate limit.
 
 **Heavy box (indexing), monthly:**
 
 1. `uv sync --package jane-indexer` into `/opt/jane`.
 2. Copy `deploy/indexer/jane-indexer.env.example` to `/etc/jane/jane-indexer.env` and fill in
-   `JANE_SQLITE_PATH` and `JANE_S3_BUCKET`.
-3. Install `deploy/indexer/jane-indexer.{service,timer}`. The timer runs `jane-index` on the
-   1st of each month; it builds, uploads to S3, and (when `--promote` is set) writes `current.txt`.
+   the SQLite path and the `JANE_SFTP_*` settings (SFTP is used instead of cloud credentials).
+3. Install `deploy/indexer/jane-indexer.{service,timer}`. The timer runs `jane-index --upload`
+   on the 1st of each month; it builds the index, uploads `jane-index.tar` (always the same
+   name; the receiving bucket is versioned), and, if `JANE_DEPLOY_WEBHOOK_URL` is set, calls
+   the deploy webhook and prints its response.
 
-**Lightweight box (serving), always on:**
+**Lightweight box (serving):**
 
-1. `uv sync --package jane-server` into `/opt/jane`.
-2. Copy `deploy/server/jane.env.example` to `/etc/jane/jane.env` and fill in `JANE_INDEX_PATH`,
-   `JANE_S3_BUCKET`, `JANE_ADMIN_API_KEY`.
-3. Install `deploy/server/jane-server.service` (runs Uvicorn with several workers).
-4. Install `deploy/server/jane-index-pull.{service,timer}`. The pull job
-   (`deploy/server/pull-index.sh`) runs hourly: it reads `current.txt` from S3, and if a new
-   version has been promoted, downloads it, extracts it, atomically flips the
-   `/var/jane/current` symlink, calls `POST /admin/reload` to reload all workers, and prunes
-   old generations. It is idempotent — a no-op when already on the promoted version.
-5. Put `deploy/server/Caddyfile` in front for automatic HTTPS, static-file serving, and reverse
-   proxy to Uvicorn. Set your domain in it.
+1. Build the image from the `Dockerfile` and run it with `deploy/server/jane.env.example` as the
+   env file, mounting the index at `JANE_INDEX_PATH` and a writable directory at `JANE_LOG_DIR`.
+2. A deploy unpacks `jane-index.tar` into the index directory and restarts the container
+   (seconds); there is no reload endpoint or symlink swap.
 
 
 Configuration reference
 =======================
 
-Server (`jane_server`, `JANE_` prefix, read from env or `/etc/jane/jane.env`):
+Server (`jane_server`, `JANE_` prefix, read from the environment or a `.env` file in the working directory, see `.env.example`):
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `JANE_INDEX_PATH` | `/var/jane/current` | Path (usually a symlink) to the active index directory |
-| `JANE_S3_BUCKET` | *(empty)* | Bucket the pull job reads from |
-| `JANE_ADMIN_API_KEY` | *(empty)* | Required (`X-API-Key`) for `POST /admin/reload` |
-| `JANE_METRICS_LOG` | *(empty)* | If set, feature-usage metrics are written to this rotating file instead of the console (see "Feature-usage metrics") |
+| `JANE_INDEX_PATH` | `/data/index` | Directory holding the unpacked Tantivy index |
+| `JANE_LOG_DIR` | *(empty)* | If set, the application log (`jane.log`, rotating) is written here as well as to the console |
+| `JANE_HOST` / `JANE_PORT` | `127.0.0.1` / `8000` | Bind address/port used by `python -m jane_server` (the Docker image sets host `0.0.0.0`) |
+| `JANE_MCP_MAX_CONCURRENCY` | `4` | Max MCP tool calls running at once; others get a "server busy" error |
+| `JANE_MCP_MAX_ABSTRACT_CHARS` | `10000` | Max length of pasted text accepted by MCP tools |
+
+Indexer upload settings (`jane-index --upload`): `JANE_SFTP_HOST`, `JANE_SFTP_PORT` (22),
+`JANE_SFTP_USER`, `JANE_SFTP_PASSWORD` and/or `JANE_SFTP_KEY_FILE`, `JANE_SFTP_REMOTE_DIR` (`.`),
+and optionally `JANE_DEPLOY_WEBHOOK_URL`.
 
 Indexer environment variables are listed in the Step 3 table.
 

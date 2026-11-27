@@ -23,7 +23,7 @@ implementing agent doesn't rediscover them the hard way. **Verify against source
 3. **Confirm `tantivy-py` has no usable MoreLikeThis** and that a weighted boolean-OR query with per-term
    boosts is the path (it almost certainly is). Confirm IDF/doc-freq is readable from the index.
 4. **Index size / memory budget on the lightweight server** — measure a real full build early so the
-   "lightweight" assumption holds (mmap keeps RSS low, but temp space during S3 extract is ~2× index size).
+   "lightweight" assumption holds (mmap keeps RSS low, but temp space during tar extract is ~2× index size).
 
 ---
 
@@ -123,11 +123,13 @@ journal/author step **normalizes summed scores into probabilities**, per-doc sco
 wash out at the aggregate level — but expect individual paper orderings to differ from old JANE. The
 parity bar is at the **journal-ranking** level, not per-paper.
 
-## 10. Reload / concurrency
+## 10. Deploy / concurrency
 
-- Multiple Uvicorn workers each hold their own Tantivy handle; **all must reopen** on reload.
-- During a swap, two indexes are briefly mmap'd — cheap, but account for it in the disk/mem budget.
-- The admin reload endpoint must be **auth-protected** (reuse the API-key mechanism).
+- The server runs a **single Uvicorn worker** in a Docker container (2 GB box). A new index is
+  deployed by unpacking `jane-index.tar` and restarting the container; there is no reload
+  endpoint or symlink swap.
+- MCP is throttled in-app by a concurrency cap and a text length limit; per-IP rate limiting
+  is done by Apache.
 
 ## 11. Project context
 

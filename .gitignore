@@ -16,6 +16,6 @@ dist/
 PubMed.sqlite
 *.sqlite
 data/
-index-*/
+index*/
 *.tar.zst
 current/

@@ -50,17 +50,14 @@ def client(tmp_path, monkeypatch):
     idx_dir.mkdir()
     _build_index(str(idx_dir))
     monkeypatch.setenv("JANE_INDEX_PATH", str(idx_dir))
-    monkeypatch.setenv("JANE_ADMIN_API_KEY", "admin-secret")
     import importlib
 
     from jane_server import config
 
     importlib.reload(config)
-    import jane_server.routes.admin as admin_mod
     import jane_server.routes.api as api_mod
 
     importlib.reload(api_mod)
-    importlib.reload(admin_mod)
     import jane_server.app as app_mod
 
     importlib.reload(app_mod)
@@ -104,13 +101,6 @@ def test_author_emails_open(client):
     r = client.post("/api/author_emails", json=body)
     assert r.status_code == 200
     assert r.json()[0]["email"] == "smith@cardiology.edu"
-
-
-def test_admin_reload(client):
-    assert client.post("/admin/reload").status_code == 401
-    r = client.post("/admin/reload", headers={"X-API-Key": "admin-secret"})
-    assert r.status_code == 200
-    assert r.json()["status"] == "reloaded"
 
 
 def test_legacy_php_redirect(client):
