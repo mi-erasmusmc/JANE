@@ -17,5 +17,6 @@ PubMed.sqlite
 *.sqlite
 data/
 index*/
+logs/
 *.tar.zst
 current/
