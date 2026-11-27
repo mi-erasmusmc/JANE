@@ -42,9 +42,8 @@ packages/
   jane_core/      # shared search library
   jane_indexer/   # `jane-index` CLI (build the index)
   jane_server/    # FastAPI web UI + REST + MCP
-deploy/
-  indexer/        # systemd unit + timer + env example for the heavy box
-  server/         # container env example (the Dockerfile is at the repo root)
+Dockerfile        # container image for the server
+.env.example      # example settings (server and indexer upload)
 tests/parity/     # legacy-vs-modern parity harness (cutover gate)
 legacy/           # original PHP/Java sources (reference only)
 MODERNIZATION_PLAN.md
@@ -366,18 +365,17 @@ root); Apache on the server terminates HTTPS and applies the per-IP rate limit.
 
 **Heavy box (indexing), monthly:**
 
-1. `uv sync --package jane-indexer` into `/opt/jane`.
-2. Copy `deploy/indexer/jane-indexer.env.example` to `/etc/jane/jane-indexer.env` and fill in
-   the SQLite path and the `JANE_SFTP_*` settings (SFTP is used instead of cloud credentials).
-3. Install `deploy/indexer/jane-indexer.{service,timer}`. The timer runs `jane-index --upload`
-   on the 1st of each month; it builds the index, uploads `jane-index.tar` (always the same
-   name; the receiving bucket is versioned), and, if `JANE_DEPLOY_WEBHOOK_URL` is set, calls
-   the deploy webhook and prints its response.
+1. `uv sync --package jane-indexer`.
+2. Set `JANE_SQLITE`, `JANE_INDEX_OUT` and the `JANE_SFTP_*` settings (see `.env.example`;
+   SFTP is used instead of cloud credentials).
+3. Schedule `uv run jane-index --upload` monthly (e.g. with cron). It builds the index, uploads
+   `jane-index.tar` (always the same name; the receiving bucket is versioned), and, if
+   `JANE_DEPLOY_WEBHOOK_URL` is set, calls the deploy webhook and prints its response.
 
 **Lightweight box (serving):**
 
-1. Build the image from the `Dockerfile` and run it with `deploy/server/jane.env.example` as the
-   env file, mounting the index at `JANE_INDEX_PATH` and a writable directory at `JANE_LOG_DIR`.
+1. Build the image from the `Dockerfile` and run it with the `JANE_*` settings from
+   `.env.example` as its environment, mounting the index at `JANE_INDEX_PATH` and a writable directory at `JANE_LOG_DIR`.
 2. A deploy unpacks `jane-index.tar` into the index directory and restarts the container
    (seconds); there is no reload endpoint or symlink swap.
 
