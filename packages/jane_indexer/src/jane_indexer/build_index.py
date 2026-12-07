@@ -83,6 +83,7 @@ def make_document(citation, journal_metadata) -> tantivy.Document | None:
     doc.add_text(S.FIELD_AUTHORS_STORED, "\n".join(authors))
 
     doc.add_text(S.FIELD_LANGUAGE, citation.language)
+    doc.add_boolean(S.FIELD_PREPRINT, "Preprint" in citation.publication_types)
 
     try:
         year = int(citation.year)

@@ -14,11 +14,6 @@ def test_has_legal_pub_type():
     assert inclusion.has_legal_pub_type([])
 
 
-def test_preprints_excluded():
-    assert "Preprint" in inclusion.EXCLUDED_PUBLICATION_TYPES
-    assert not inclusion.has_legal_pub_type(["Journal Article", "Preprint"])
-
-
 def test_display_journal_name_caps_long_titles():
     short = "Nature"
     assert inclusion.display_journal_name(short, "Nat") == short

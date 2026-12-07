@@ -151,7 +151,9 @@ The `jane-index` command runs the full build pipeline:
 1. Compute journal sets from the SQLite file. A journal is **included** only if it has
    **>= 20 papers** in the last **10 years**; a journal is flagged **recent** if it published
    at least one paper in the last year. Only citations with a non-empty abstract, a journal
-   name, and an allowed publication type are indexed (preprints are excluded).
+   name, and an allowed publication type are indexed. Preprints (publication type `Preprint`)
+   are indexed but flagged, so they are used for author and similar-paper searches but not
+   for journal suggestions.
 2. Download journal metadata (unless `--offline`). Every source is a single bulk-file
    download — no API keys, no paged API calls:
    - **Open access** ISSNs from [DOAJ](https://doaj.org/csv)

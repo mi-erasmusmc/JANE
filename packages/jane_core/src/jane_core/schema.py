@@ -30,6 +30,7 @@ FIELD_NIHPA = "nihpa"
 FIELD_PMC_MONTHS = "pmcmonths"
 FIELD_ISSN = "issn"
 FIELD_JOURNAL_ABBR = "journalabbr"
+FIELD_PREPRINT = "preprint"
 
 # PMC "unknown delay" sentinel (legacy used -1).
 PMC_MONTHS_UNKNOWN = -1
@@ -78,5 +79,7 @@ def build_schema():
     sb.add_boolean_field(FIELD_OPEN_ACCESS, stored=True, indexed=True)
     sb.add_boolean_field(FIELD_MEDLINE_INDEXED, stored=True, indexed=True)
     sb.add_boolean_field(FIELD_NIHPA, stored=True, indexed=True)
+    # Preprints stay searchable (authors, similar papers) but are skipped for journal suggestions.
+    sb.add_boolean_field(FIELD_PREPRINT, stored=False, indexed=True)
 
     return sb.build()

@@ -34,7 +34,6 @@ def test_build_index_applies_inclusion(tmp_path):
         _make_citation(2, "Jour A", ["Comment"]),  # excluded type
         _make_citation(3, "Jour A", ["Journal Article"], abstract=""),  # no abstract
         _make_citation(4, "Jour B", ["Journal Article"]),  # not in valid set
-        _make_citation(5, "Jour A", ["Journal Article", "Preprint"]),  # preprint
     ]
     n = build_index(cits, meta, str(tmp_path / "idx"), valid_journals={"Jour A"})
     assert n == 1  # only pmid 1 survives
@@ -44,6 +43,22 @@ def test_build_index_applies_inclusion(tmp_path):
     papers = svc.find_similar_papers("cancer tumor cell growth", count=10)
     assert [p.pmid for p in papers] == ["1"]
     assert papers[0].journal == "Jour A"
+
+
+def test_preprints_indexed_but_not_suggested_as_journals(tmp_path):
+    meta = JournalMetadata()
+    cits = [
+        _make_citation(1, "Jour A", ["Journal Article"]),
+        _make_citation(2, "Rxiv", ["Preprint", "Journal Article"]),
+    ]
+    n = build_index(cits, meta, str(tmp_path / "idx"), valid_journals={"Jour A", "Rxiv"})
+    assert n == 2
+
+    svc = SearchService(tantivy.Index.open(str(tmp_path / "idx")), min_doc_freq=1)
+    text = "cancer tumor cell growth"
+    assert {p.pmid for p in svc.find_similar_papers(text, count=10)} == {"1", "2"}
+    assert {a.name for a in svc.suggest_authors(text)} == {"Smith, J"}
+    assert [j.name for j in svc.suggest_journals(text)] == ["Jour A"]
 
 
 def test_compute_journal_sets(tmp_path):

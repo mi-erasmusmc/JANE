@@ -33,6 +33,7 @@ from .schema import (
     FIELD_OPEN_ACCESS,
     FIELD_PMC_MONTHS,
     FIELD_PMID,
+    FIELD_PREPRINT,
     FIELD_PUBLICATION_TYPE,
     FIELD_RECENT,
     FIELD_TEXT,
@@ -71,7 +72,7 @@ class SearchService:
             return []
         # Legacy getJournals always appends "|recent": only currently-active journals.
         filters = replace(filters or Filters(), recent=True)
-        searcher, hits = self._search(text, filters, TOP_K, structured)
+        searcher, hits = self._search(text, filters, TOP_K, structured, exclude_preprints=True)
         by_name: dict[str, Journal] = {}
         for score, addr in hits:
             doc = searcher.doc(addr)
@@ -178,12 +179,26 @@ class SearchService:
 
     # ---- internals ----------------------------------------------------------
 
-    def _search(self, text: str, filters: Filters, k: int, structured: bool = False):
+    def _search(
+        self,
+        text: str,
+        filters: Filters,
+        k: int,
+        structured: bool = False,
+        exclude_preprints: bool = False,
+    ):
         searcher = self.index.searcher()
         base = self._keyword_query(text) if structured else self._mlt_query(searcher, text)
         if base is None:
             return searcher, []
         query = self._with_filters(base, filters)
+        if exclude_preprints:
+            query = Query.boolean_query(
+                [
+                    (Occur.Must, query),
+                    (Occur.MustNot, Query.term_query(self.schema, FIELD_PREPRINT, True)),
+                ]
+            )
         hits = searcher.search(query, max(k, 1)).hits
         if hits:
             max_score = hits[0][0]
