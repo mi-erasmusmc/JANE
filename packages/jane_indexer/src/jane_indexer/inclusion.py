@@ -13,10 +13,12 @@ See IMPLEMENTATION_NOTES.md section 1.
 MIN_PMIDS_PER_JOURNAL = 20
 MAX_JOURNAL_LENGTH = 80
 
-# Exact list ported verbatim from JournalIndexer.getIgnorePubTypes(). The source contains
-# two historical quirks preserved for parity: "Technical Reportt" (sic) and "Addresses".
+# Ported from JournalIndexer.getIgnorePubTypes(), plus "Preprint" (added after the port). The
+# legacy list contains two historical quirks preserved for parity: "Technical Reportt" (sic)
+# and "Addresses".
 EXCLUDED_PUBLICATION_TYPES: frozenset[str] = frozenset(
     {
+        "Preprint",
         "Comment",
         "Editorial",
         "News",

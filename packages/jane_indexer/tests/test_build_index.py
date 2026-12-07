@@ -34,6 +34,7 @@ def test_build_index_applies_inclusion(tmp_path):
         _make_citation(2, "Jour A", ["Comment"]),  # excluded type
         _make_citation(3, "Jour A", ["Journal Article"], abstract=""),  # no abstract
         _make_citation(4, "Jour B", ["Journal Article"]),  # not in valid set
+        _make_citation(5, "Jour A", ["Journal Article", "Preprint"]),  # preprint
     ]
     n = build_index(cits, meta, str(tmp_path / "idx"), valid_journals={"Jour A"})
     assert n == 1  # only pmid 1 survives

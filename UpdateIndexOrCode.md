@@ -27,3 +27,7 @@ curl.exe -sS --fail-with-body --max-time 1800 -X POST -H "@$HOME\.jane-header" h
 ```
 
 # Update the code
+
+```sh
+curl -sS --fail-with-body --max-time 1500 -X POST -H @"$HOME/.jane-header" https://jane.biosemantics.org/_jane_deploy/code-now
+```

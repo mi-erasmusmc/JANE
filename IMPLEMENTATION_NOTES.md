@@ -53,7 +53,7 @@ From `JaneSOAPServer.java`, `MedlineAnalyzer.java`, `JournalIndexer.java`:
 - **Email:** `requireDisambiguationForEMail = true` — email lookup needs a co-author list to disambiguate.
 - **Journal inclusion:** `minPMIDsPerJournal = 20` (in the last year); journal name length cap (~80 chars).
 - **Windows:** full index = **last 10 years**; `recent` flag = **last 1 year**.
-- **Excluded publication types:** ~30 types (comment, editorial, news, retraction, erratum, etc.).
+- **Excluded publication types:** ~30 legacy types (comment, editorial, news, retraction, erratum, etc.) plus `Preprint`.
   Port the **exact list from `JournalIndexer.java`** rather than retyping it.
 - **`ai` / `airank`** were `Field.Index.NO` (stored, not indexed) — removing them is just "don't emit."
 

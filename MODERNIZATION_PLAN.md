@@ -139,7 +139,7 @@ This signature behavior is preserved.
 - Read the existing `PubMed.sqlite` (schema: `pubmed_articles` + normalized `medcit_*` tables).
 - Fetch + join journal metadata by ISSN: DOAJ (open access), PMC jlist (`pmcmonths`),
   E-utilities medline-indexed list, J_Medline (abbrev/ISSN), NIHPA. **Drop Eigenfactor entirely.**
-- Enforce inclusion rules (last 10 years, has abstract, ~30 excluded publication types,
+- Enforce inclusion rules (last 10 years, has abstract, ~30 excluded publication types + `Preprint`,
   min 20 papers/journal in last year, name-length cap, `recent` = last 1 year).
 - Build the Tantivy index, package `index-YYYY-MM.tar.zst`, upload to S3, write `current.txt` last.
 - Env/`.env` config (no hardcoded paths).
