@@ -110,9 +110,9 @@
       <td width="100%">
         {{ item.name }}
         {% if action == 'journals' %}
-          {% if item.openaccess %}<div id="openaccess"><a href="/static/openaccess.html" target="_blank">High-quality&nbsp;open&nbsp;access</a></div>{% endif %}
-          {% if item.medlineindexed %}<div id="medlineindexed"><a href="/static/medlineindexed.html" target="_blank">Medline-indexed</a></div>{% endif %}
-          {% if item.pmcmonths is not none and item.pmcmonths != -1 %}<div id="pubmedcentral"><a href="/static/pubmedcentral.html" target="_blank">PMC</a></div>{% endif %}
+          {% if item.openaccess %}<div id="openaccess" class="tip" data-tooltip="This journal does not charge readers or their institutions for access, and is considered to be of high quality (source: DOAJ)"><a href="/static/openaccess.html" target="_blank">High-quality&nbsp;open&nbsp;access</a></div>{% endif %}
+          {% if item.medlineindexed %}<div id="medlineindexed" class="tip" data-tooltip="This journal is currently indexed in MEDLINE, so was reviewed by NLM at some point in time. However, authors should assess the journals listed to ensure they are not predatory."><a href="/static/medlineindexed.html" target="_blank">Medline-indexed</a></div>{% endif %}
+          {% if item.pmcmonths is not none and item.pmcmonths != -1 %}<div id="pubmedcentral" class="tip" data-tooltip="Some or all articles of this journal are deposited (sometimes after a delay) in PubMed Central"><a href="/static/pubmedcentral.html" target="_blank">PMC</a></div>{% endif %}
         {% endif %}
       </td>
       {% if action == 'authors' %}
