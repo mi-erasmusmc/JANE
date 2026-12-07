@@ -6,35 +6,41 @@ from __future__ import annotations
 
 import contextlib
 import logging
+import os
 import time
 from collections.abc import Iterator
 from logging.handlers import RotatingFileHandler
 
 logger = logging.getLogger("jane.metrics")
 
-# Rotating file defaults for the dedicated metrics log.
+# Rotating file defaults for the application log.
+LOG_FILENAME = "jane.log"
 _MAX_BYTES = 10 * 1024 * 1024
 _BACKUP_COUNT = 5
 
 
-def configure_metrics_logging(path: str = "") -> None:
-    """Route feature-usage metrics to a dedicated rotating file when ``path`` is set.
+def configure_logging(log_dir: str = "") -> None:
+    """Log to the console and, when ``log_dir`` is set, to a rotating ``jane.log`` there.
 
-    Each request emits one structured line (``endpoint=… status=… results=… latency_ms=…``)
-    prefixed with a timestamp. When ``path`` is empty the metrics logger keeps propagating to
-    the root logger (console), preserving the previous behavior.
+    Feature-usage metrics (one ``endpoint=… status=… results=… latency_ms=…`` line per
+    request) propagate to the root logger, so they end up in the same file.
     """
-    for handler in list(logger.handlers):
-        logger.removeHandler(handler)
-    if not path:
-        logger.propagate = True
-        return
-    handler = RotatingFileHandler(path, maxBytes=_MAX_BYTES, backupCount=_BACKUP_COUNT)
-    handler.setFormatter(logging.Formatter("%(asctime)s %(message)s"))
-    logger.addHandler(handler)
-    logger.setLevel(logging.INFO)
-    # Keep the dedicated feed isolated from interleaved uvicorn/app console output.
-    logger.propagate = False
+    root = logging.getLogger()
+    for handler in list(root.handlers):
+        root.removeHandler(handler)
+    formatter = logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s")
+    handlers: list[logging.Handler] = [logging.StreamHandler()]
+    if log_dir:
+        os.makedirs(log_dir, exist_ok=True)
+        handlers.append(
+            RotatingFileHandler(
+                os.path.join(log_dir, LOG_FILENAME), maxBytes=_MAX_BYTES, backupCount=_BACKUP_COUNT
+            )
+        )
+    for handler in handlers:
+        handler.setFormatter(formatter)
+        root.addHandler(handler)
+    root.setLevel(logging.INFO)
 
 
 @contextlib.contextmanager

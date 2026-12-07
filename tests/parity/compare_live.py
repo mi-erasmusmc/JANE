@@ -4,7 +4,7 @@ Samples random PubMed articles with abstracts (EDAT in the last N days), asks bo
 journal suggestions from title+abstract, and reports where the article's true journal ranks.
 
 Usage (scipy is only needed for the paired tests):
-    uv run --with scipy python -m tests.parity.compare_live --index index-2026-10 \
+    uv run --with scipy python -m tests.parity.compare_live --index index \
         --out tests/parity/results --n 400 --days 90
 """
 

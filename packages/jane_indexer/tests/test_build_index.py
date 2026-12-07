@@ -70,7 +70,7 @@ def test_compute_journal_sets(tmp_path):
 
 
 def test_tarball_roundtrip_preserves_index(tmp_path):
-    from jane_indexer.package_upload import artifact_name, extract_tarball, make_tarball
+    from jane_indexer.package_upload import ARTIFACT_NAME, extract_tarball, make_tarball
 
     meta = JournalMetadata(open_access_issns={"1111-2222"})
     build_index(
@@ -79,7 +79,7 @@ def test_tarball_roundtrip_preserves_index(tmp_path):
         str(tmp_path / "idx"),
         valid_journals={"Jour A"},
     )
-    archive = make_tarball(str(tmp_path / "idx"), str(tmp_path / artifact_name("2024-01")))
+    archive = make_tarball(str(tmp_path / "idx"), str(tmp_path / ARTIFACT_NAME))
     extract_tarball(archive, str(tmp_path / "restored"))
     idx = tantivy.Index.open(str(tmp_path / "restored"))
     svc = SearchService(idx, min_doc_freq=1)

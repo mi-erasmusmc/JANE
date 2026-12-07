@@ -18,6 +18,7 @@ PubMed.sqlite
 data/
 index/
 jane-index.tar
+logs/
 *.tar.zst
 current/
 notes.md

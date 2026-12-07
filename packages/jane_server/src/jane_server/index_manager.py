@@ -1,7 +1,6 @@
-"""Open/reopen the Tantivy index at the `current` symlink target.
+"""Open the Tantivy index at the configured path.
 
-Each Uvicorn worker holds its own handle; all reopen on the admin reload signal. During a
-swap two indexes are briefly mmap'd. See IMPLEMENTATION_NOTES.md section 10.
+A new index is deployed by restarting the container, so the index is opened once at startup.
 """
 
 from __future__ import annotations
@@ -13,7 +12,7 @@ from jane_core.search_service import SearchService
 
 
 class IndexManager:
-    """Holds the live Tantivy index + a SearchService; supports hot reopen."""
+    """Holds the live Tantivy index + a SearchService."""
 
     def __init__(self, index_path: str, min_doc_freq: int | None = None) -> None:
         self.index_path = index_path
@@ -23,7 +22,7 @@ class IndexManager:
         self._service: SearchService | None = None
 
     def open(self) -> None:
-        """Open the Tantivy index at the symlink target and build a SearchService."""
+        """Open the Tantivy index and build a SearchService."""
         index = tantivy.Index.open(self.index_path)
         if self.min_doc_freq is None:
             service = SearchService(index)
@@ -32,10 +31,6 @@ class IndexManager:
         with self._lock:
             self._index = index
             self._service = service
-
-    def reload(self) -> None:
-        """Reopen the index at the (possibly newly swapped) symlink target."""
-        self.open()
 
     @property
     def service(self) -> SearchService:

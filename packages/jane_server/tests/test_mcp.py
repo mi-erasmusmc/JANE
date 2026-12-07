@@ -1,6 +1,8 @@
 import asyncio
 
-from jane_server.mcp.server import RateLimiter, build_mcp
+import pytest
+from jane_server.mcp.server import build_mcp
+from mcp.server.mcpserver.exceptions import ToolError
 
 
 class _StubService:
@@ -29,9 +31,37 @@ def test_mcp_registers_expected_tools():
     }
 
 
-def test_rate_limiter_enforces_window():
-    rl = RateLimiter()
-    assert all(rl.check("core", "1.2.3.4", 3) for _ in range(3))
-    assert not rl.check("core", "1.2.3.4", 3)
-    # Different IP has its own bucket.
-    assert rl.check("core", "5.6.7.8", 3)
+def _call(mcp, name, **args):
+    return asyncio.run(mcp.call_tool(name, args))
+
+
+def test_mcp_rejects_overlong_text():
+    mcp = build_mcp(_StubService(), max_abstract_chars=10)
+    with pytest.raises(ToolError, match="Text too long"):
+        _call(mcp, "suggest_journals", text="x" * 11)
+    _call(mcp, "suggest_journals", text="x" * 10)
+
+
+def test_mcp_concurrency_cap_rejects_when_busy():
+    import threading
+
+    started, release = threading.Event(), threading.Event()
+
+    class _Blocking(_StubService):
+        def suggest_journals(self, text, filters):
+            started.set()
+            release.wait(5)
+            return []
+
+    mcp = build_mcp(_Blocking(), max_concurrency=1)
+
+    async def scenario():
+        first = asyncio.ensure_future(mcp.call_tool("suggest_journals", {"text": "a"}))
+        while not started.is_set():
+            await asyncio.sleep(0.01)
+        with pytest.raises(ToolError, match="Server busy"):
+            await mcp.call_tool("suggest_journals", {"text": "b"})
+        release.set()
+        await first
+
+    asyncio.run(scenario())
