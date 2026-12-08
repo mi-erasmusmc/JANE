@@ -1,6 +1,7 @@
 import asyncio
 
 import pytest
+from jane_core.models import Journal
 from jane_server.mcp.server import build_mcp
 from mcp.server.mcpserver.exceptions import ToolError
 
@@ -65,3 +66,19 @@ def test_mcp_concurrency_cap_rejects_when_busy():
         await first
 
     asyncio.run(scenario())
+
+
+def test_mcp_suggest_journals_returns_citedness():
+    class _Service(_StubService):
+        def suggest_journals(self, text, filters):
+            return [Journal(name="A", citedness=4.25), Journal(name="B")]
+
+    mcp = build_mcp(_Service())
+    assert any(
+        "citedness" in t.description
+        for t in asyncio.run(mcp.list_tools())
+        if t.name == "suggest_journals"
+    )
+    journals = _call(mcp, "suggest_journals", text="x").structured_content["result"]
+    assert journals[0]["citedness"] == 4.25
+    assert journals[1]["citedness"] is None
