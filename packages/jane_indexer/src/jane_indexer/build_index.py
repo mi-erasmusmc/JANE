@@ -100,6 +100,8 @@ def make_document(citation, journal_metadata) -> tantivy.Document | None:
     doc.add_boolean(S.FIELD_MEDLINE_INDEXED, medlineindexed)
     doc.add_boolean(S.FIELD_NIHPA, False)  # no upstream source; default False
     doc.add_integer(S.FIELD_PMC_MONTHS, int(pmcmonths))
+    citedness = journal_metadata.citedness(citation.issn, citation.issn_linking)
+    doc.add_float(S.FIELD_CITEDNESS, S.CITEDNESS_UNKNOWN if citedness is None else citedness)
 
     email, email_author = _first_email(citation)
     if email:

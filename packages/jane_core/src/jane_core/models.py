@@ -22,6 +22,7 @@ class Journal(BaseModel):
     openaccess: bool | None = None
     medlineindexed: bool | None = None
     pmcmonths: int | None = None
+    citedness: float | None = None  # OpenAlex 2-year mean citedness
     issn: str = ""
     journalabbr: str = ""
     papers: list[Paper] = Field(default_factory=list)

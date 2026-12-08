@@ -5,6 +5,7 @@ Minimal vanilla JS (no jQuery/jtip). Article Influence removed everywhere.
 
 from __future__ import annotations
 
+import math
 import urllib.parse
 import urllib.request
 
@@ -26,6 +27,7 @@ except Exception:  # noqa: BLE001  # pragma: no cover
     _TEMPLATE_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "templates")
 
 templates = Jinja2Templates(directory=_TEMPLATE_DIR)
+templates.env.globals["log"] = math.log
 
 router = APIRouter()
 

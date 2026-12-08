@@ -20,8 +20,10 @@ from .filters import PMC_MONTHS_RANGES, Filters
 from .mlt import MIN_DOC_FREQ, extract_terms
 from .models import Author, EMail, Journal, Paper
 from .schema import (
+    CITEDNESS_UNKNOWN,
     FIELD_AUTHORS,
     FIELD_AUTHORS_STORED,
+    FIELD_CITEDNESS,
     FIELD_EMAIL,
     FIELD_EMAIL_AUTHOR,
     FIELD_ISSN,
@@ -79,11 +81,13 @@ class SearchService:
             name = doc.get_first(FIELD_JOURNAL) or ""
             journal = by_name.get(name)
             if journal is None:
+                citedness = doc.get_first(FIELD_CITEDNESS)
                 journal = Journal(
                     name=name,
                     openaccess=doc.get_first(FIELD_OPEN_ACCESS),
                     medlineindexed=doc.get_first(FIELD_MEDLINE_INDEXED),
                     pmcmonths=doc.get_first(FIELD_PMC_MONTHS),
+                    citedness=None if citedness in (None, CITEDNESS_UNKNOWN) else citedness,
                     issn=doc.get_first(FIELD_ISSN) or "",
                     journalabbr=doc.get_first(FIELD_JOURNAL_ABBR) or "",
                 )

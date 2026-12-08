@@ -6,6 +6,8 @@ the legacy JaneMasterIndexingScript. Sources are joined by ISSN (Eigenfactor rem
   - PMC jlist (pmcmonths):   https://cdn.ncbi.nlm.nih.gov/pmc/home/jlist.csv
   - Medline-indexed ISSNs:   NLM's J_Medline.txt journal list
                              https://ftp.ncbi.nlm.nih.gov/pubmed/J_Medline.txt
+  - 2-year mean citedness:   OpenAlex snapshot, sources entity (jsonl, listed by manifest.json)
+                             https://help.openalex.org/tutorials/download-the-snapshot/
 
 NIHPA has no upstream source and defaults False.
 """
@@ -13,7 +15,10 @@ NIHPA has no upstream source and defaults False.
 from __future__ import annotations
 
 import csv
+import gzip
 import io
+import json
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 
 import httpx
@@ -22,6 +27,8 @@ from jane_core.schema import PMC_MONTHS_UNKNOWN
 DOAJ_URL = "https://doaj.org/csv"
 PMC_JLIST_URL = "https://cdn.ncbi.nlm.nih.gov/pmc/home/jlist.csv"
 J_MEDLINE_URL = "https://ftp.ncbi.nlm.nih.gov/pubmed/J_Medline.txt"
+OPENALEX_BASE_URL = "https://openalex.s3.amazonaws.com/"
+OPENALEX_SOURCES_MANIFEST_URL = OPENALEX_BASE_URL + "data/jsonl/sources/manifest.json"
 
 
 @dataclass
@@ -29,6 +36,7 @@ class JournalMetadata:
     open_access_issns: set[str] = field(default_factory=set)
     medline_indexed_issns: set[str] = field(default_factory=set)
     issn2pmcmonths: dict[str, int] = field(default_factory=dict)
+    issn2citedness: dict[str, float] = field(default_factory=dict)
 
     @staticmethod
     def _any(issns: set[str], *values: str) -> bool:
@@ -44,6 +52,13 @@ class JournalMetadata:
         if pmc is None:
             pmc = PMC_MONTHS_UNKNOWN
         return oa, mi, pmc
+
+    def citedness(self, issn: str, issn_linking: str) -> float | None:
+        """OpenAlex 2-year mean citedness; ``issn`` is preferred over ``issn_linking``."""
+        for value in (issn, issn_linking):
+            if value and value in self.issn2citedness:
+                return self.issn2citedness[value]
+        return None
 
 
 def _get(client: httpx.Client, url: str, **kwargs) -> httpx.Response:
@@ -112,6 +127,47 @@ def fetch_medline_indexed_issns(client: httpx.Client) -> set[str]:
     return parse_j_medline(_get(client, J_MEDLINE_URL).text)
 
 
+def parse_openalex_sources(lines: Iterable[str]) -> dict[str, float]:
+    """Map every ISSN of an OpenAlex source (jsonl lines) to its 2yr mean citedness.
+
+    When several sources share an ISSN, the one with the most works wins.
+    """
+    best: dict[str, tuple[int, float]] = {}
+    for line in lines:
+        line = line.strip()
+        if not line:
+            continue
+        record = json.loads(line)
+        citedness = (record.get("summary_stats") or {}).get("2yr_mean_citedness")
+        if citedness is None:
+            continue
+        works = record.get("works_count") or 0
+        issns = set(record.get("issn") or [])
+        if record.get("issn_l"):
+            issns.add(record["issn_l"])
+        for issn in issns:
+            if issn not in best or works > best[issn][0]:
+                best[issn] = (works, float(citedness))
+    return {issn: value for issn, (_, value) in best.items()}
+
+
+def _openalex_part_urls(manifest: dict) -> list[str]:
+    prefix = "s3://openalex/"
+    return [
+        OPENALEX_BASE_URL + entry["url"].removeprefix(prefix).replace("=", "%3D")
+        for entry in manifest.get("files", [])
+    ]
+
+
+def fetch_openalex_citedness(client: httpx.Client) -> dict[str, float]:
+    """Download the OpenAlex sources snapshot and return ISSN -> 2yr mean citedness."""
+    manifest = _get(client, OPENALEX_SOURCES_MANIFEST_URL).json()
+    lines: list[str] = []
+    for url in _openalex_part_urls(manifest):
+        lines.extend(gzip.decompress(_get(client, url).content).decode("utf-8").splitlines())
+    return parse_openalex_sources(lines)
+
+
 def load_journal_metadata(offline: bool = False) -> JournalMetadata:
     """Download all sources and return the joined ISSN -> metadata structure.
 
@@ -125,8 +181,10 @@ def load_journal_metadata(offline: bool = False) -> JournalMetadata:
         open_access = parse_doaj(_get(client, DOAJ_URL).text)
         pmc = parse_pmc_jlist(_get(client, PMC_JLIST_URL).text)
         medline = fetch_medline_indexed_issns(client)
+        citedness = fetch_openalex_citedness(client)
     return JournalMetadata(
         open_access_issns=open_access,
         medline_indexed_issns=medline,
         issn2pmcmonths=pmc,
+        issn2citedness=citedness,
     )

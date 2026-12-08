@@ -40,7 +40,11 @@ def _build_index(path):
         ),
         _cit("3", "Oncology J", "tumor cancer oncology chemotherapy survival analysis", ["Lee, B"]),
     ]
-    meta = JournalMetadata(open_access_issns={"1111-2222"}, medline_indexed_issns={"1111-2222"})
+    meta = JournalMetadata(
+        open_access_issns={"1111-2222"},
+        medline_indexed_issns={"1111-2222"},
+        issn2citedness={"1111-2222": 4.25},
+    )
     build_index(cits, meta, path, valid_journals={"Cardiology J", "Oncology J"})
 
 
@@ -85,6 +89,7 @@ def test_suggest_journals_rest(client):
     data = r.json()
     assert data and data[0]["name"] == "Cardiology J"
     assert "ai" not in data[0] and "airank" not in data[0]
+    assert data[0]["citedness"] == 4.25
 
 
 def test_web_suggestions(client):
@@ -94,6 +99,7 @@ def test_web_suggestions(client):
     assert r.status_code == 200
     assert "Cardiology J" in r.text
     assert "Article Influence" not in r.text
+    assert "4.25" in r.text and "OpenAlex" in r.text
 
 
 def test_author_emails_open(client):

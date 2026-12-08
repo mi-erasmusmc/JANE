@@ -431,6 +431,30 @@ cursor:help;
   line-height: 1.3;
   white-space: normal;
 }
+th.tip::after {
+  left: auto;
+  right: 0;
+}
 .tip:hover::after {
   display: block;
+}
+
+.citedness {
+	width:70px;
+	text-align:center;
+}
+
+.citednessvalue {
+	font-size:0.9em;
+}
+
+.citednessbar {
+	width:70px;
+	height:8px;
+	background-color:#DFF1FF;
+}
+
+.citednessfill {
+	height:8px;
+	background-color:#0063B0;
 }

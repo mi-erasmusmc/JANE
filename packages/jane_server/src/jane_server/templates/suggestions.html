@@ -96,6 +96,7 @@
       <th>Confidence</th>
       <th>{{ 'Journal' if action == 'journals' else 'Author' }}</th>
       {% if action == 'authors' %}<th>E-mail</th>{% endif %}
+      {% if action == 'journals' %}<th class="tip" data-tooltip="2-year mean citedness of the journal (source: OpenAlex): the average number of citations received in the past year by articles published in the two preceding years. Similar to the Impact Factor."><a href="/faq#citedness">Impact</a></th>{% endif %}
       <th>Articles</th>
     </tr>
     {% for item in items %}
@@ -122,6 +123,17 @@
                data-author="{{ item.name }}"
                data-coauthors="{{ item.papers | map(attribute='authors') | sum(start=[]) | reject('equalto', item.name) | unique | join(';') }}"
                onclick="emailAuthor(this)" />
+      </td>
+      {% endif %}
+      {% if action == 'journals' %}
+      <td>
+        {% if item.citedness is not none %}
+        {% set cwidth = ([(log(1 + item.citedness) / log(51) * 100), 100] | min) | round | int %}
+        <div class="citedness" title="2-year mean citedness: {{ '%.2f' | format(item.citedness) }} (source: OpenAlex)">
+          <div class="citednessvalue">{{ '%.2f' | format(item.citedness) }}</div>
+          <div class="citednessbar"><div class="citednessfill" style="width:{{ cwidth }}%;"></div></div>
+        </div>
+        {% endif %}
       </td>
       {% endif %}
       <td>

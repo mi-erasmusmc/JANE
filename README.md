@@ -159,6 +159,7 @@ The `jane-index` command runs the full build pipeline:
    - **Open access** ISSNs from [DOAJ](https://doaj.org/csv)
    - **PMC embargo months** from the [PMC journal list](https://cdn.ncbi.nlm.nih.gov/pmc/home/jlist.csv)
    - **MEDLINE-indexed** ISSNs from NLM's [`J_Medline.txt`](https://ftp.ncbi.nlm.nih.gov/pubmed/J_Medline.txt) journal list
+   - **2-year mean citedness** from the [OpenAlex snapshot](https://help.openalex.org/tutorials/download-the-snapshot/) `sources` entity, linked by ISSN (preferred) or ISSN-L; if several sources share an ISSN, the one with the most works wins
 3. Build the Tantivy index directory.
 4. Optionally tar the index as `jane-index.tar`, upload it via SFTP, and call the deploy webhook.
 
@@ -177,13 +178,13 @@ Flags (all have `JANE_*` env-var equivalents):
 | `--sqlite` | `JANE_SQLITE` | `PubMed.sqlite` | Input database path |
 | `--out` | `JANE_INDEX_OUT` | `index` | Output index directory |
 | `--upload` | — | off | Tar the index and upload `jane-index.tar` via SFTP |
-| `--offline` | — | off | Skip metadata downloads (everything not-OA / not-indexed) |
+| `--offline` | — | off | Skip metadata downloads (everything not-OA / not-indexed / no citedness) |
 | `--limit` | — | *(none)* | Cap rows read — for testing only |
 | `--heap` | — | `1_000_000_000` | Tantivy writer heap (bytes) |
 | `--threads` | — | `1` | Tantivy writer threads |
 
-The metadata downloads need outbound HTTPS to `doaj.org`, `cdn.ncbi.nlm.nih.gov`, and
-`ftp.ncbi.nlm.nih.gov`. No NCBI account or API key is required.
+The metadata downloads need outbound HTTPS to `doaj.org`, `cdn.ncbi.nlm.nih.gov`,
+`ftp.ncbi.nlm.nih.gov`, and `openalex.s3.amazonaws.com`. No NCBI account or API key is required.
 
 
 Step 4 — Run the server

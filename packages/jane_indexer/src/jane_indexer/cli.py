@@ -53,7 +53,8 @@ def build(args) -> int:
         print(
             f"  open-access ISSNs: {len(metadata.open_access_issns)}; "
             f"medline-indexed ISSNs: {len(metadata.medline_indexed_issns)}; "
-            f"pmc ISSNs: {len(metadata.issn2pmcmonths)}"
+            f"pmc ISSNs: {len(metadata.issn2pmcmonths)}; "
+            f"OpenAlex citedness ISSNs: {len(metadata.issn2citedness)}"
         )
 
         print(f"{datetime.datetime.now():%H:%M:%S}\tBuilding Tantivy index at {args.out}")

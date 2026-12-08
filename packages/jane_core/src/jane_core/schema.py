@@ -29,11 +29,14 @@ FIELD_MEDLINE_INDEXED = "medlineindexed"
 FIELD_NIHPA = "nihpa"
 FIELD_PMC_MONTHS = "pmcmonths"
 FIELD_ISSN = "issn"
+FIELD_CITEDNESS = "citedness"
 FIELD_JOURNAL_ABBR = "journalabbr"
 FIELD_PREPRINT = "preprint"
 
 # PMC "unknown delay" sentinel (legacy used -1).
 PMC_MONTHS_UNKNOWN = -1
+# OpenAlex 2yr mean citedness sentinel for journals without a value.
+CITEDNESS_UNKNOWN = -1.0
 
 
 def build_schema():
@@ -74,6 +77,7 @@ def build_schema():
     sb.add_text_field(FIELD_LANGUAGE, stored=False, tokenizer_name="raw", index_option="basic")
     sb.add_integer_field(FIELD_YEAR, stored=True, indexed=True, fast=True)
     sb.add_integer_field(FIELD_PMC_MONTHS, stored=True, indexed=True, fast=True)
+    sb.add_float_field(FIELD_CITEDNESS, stored=True, indexed=False, fast=True)
 
     sb.add_boolean_field(FIELD_RECENT, stored=False, indexed=True)
     sb.add_boolean_field(FIELD_OPEN_ACCESS, stored=True, indexed=True)

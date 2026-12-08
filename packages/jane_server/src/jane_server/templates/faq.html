@@ -11,6 +11,7 @@
   <li><a href="#whichjournals">Which journals are included in Jane?</a></li>
   <li><a href="#whichauthors">Which authors are included in Jane?</a></li>
   <li><a href="#whichpapers">Which papers are included in Jane?</a></li>
+  <li><a href="#citedness">What is the Impact shown for journals?</a></li>
   <li><a href="#predatory">Could JANE recommend predatory journals?</a></li>
   <li><a href="#api">Is it possible to access Jane programmatically?</a></li>
 </ul>
@@ -45,6 +46,17 @@ using a "more like this" term extractor that preserves Jane's original analyzer.
 <h3>Which journals are included in Jane?</h3>
 <p>Basically, all journals included in PubMed are included in Jane. However, in order to show only
 active journals, we do not show journals for which no entry was found in PubMed in the last year.</p>
+
+<a name="citedness"></a>
+<h3>What is the Impact shown for journals?</h3>
+<p>The Impact column shows the 2-year mean citedness of a journal: the average number of citations
+received in the past year by the articles the journal published in the two preceding years. This
+is comparable to the Journal Impact Factor, and is shown both as a number and as a bar (on a
+logarithmic scale, so that a full bar corresponds to a value of 50 or more). The data come from
+<a href="https://openalex.org" target="_blank">OpenAlex</a> (CC0 license), and are linked to
+journals through their ISSN. Journals for which OpenAlex has no value are shown without a score.
+Note that citation metrics differ strongly between fields, and say nothing about the quality of an
+individual article.</p>
 
 <a name="predatory"></a>
 <h3>Could JANE recommend predatory journals?</h3>
