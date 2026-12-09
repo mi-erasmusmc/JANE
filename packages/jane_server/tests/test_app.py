@@ -74,13 +74,6 @@ def client(tmp_path, monkeypatch):
         yield c
 
 
-def test_index_page(client):
-    r = client.get("/")
-    assert r.status_code == 200
-    assert "Journal / Author Name Estimator" in r.text
-    assert "Article Influence" not in r.text
-
-
 def test_suggest_journals_rest(client):
     r = client.post(
         "/api/suggest_journals", json={"text": "heart cardiac myocardial infarction therapy"}

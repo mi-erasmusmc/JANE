@@ -63,7 +63,9 @@ def build_mcp(
         description=(
             "Suggest the PubMed journals whose recent articles are most similar to the "
             "given manuscript title/abstract. Returns journals ranked by a confidence "
-            "score (summed similarity, normalized to probabilities)."
+            "score (summed similarity, normalized to probabilities). Each journal also has "
+            "'citedness': its 2-year mean citedness from OpenAlex (average citations per recent "
+            "article, similar to the Impact Factor), or null if unknown."
         )
     )
     def suggest_journals(text: str, ctx: Context) -> list[dict]:
