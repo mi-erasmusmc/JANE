@@ -46,6 +46,7 @@ from .text import normalize_query
 
 TOP_K = 50
 MAX_RESULT_SIZE = 100
+MAX_PAPER_RESULTS = 200
 # Legacy getEMails collected the top 100 matching documents.
 MAX_EMAIL_DOCS = 100
 
@@ -130,6 +131,8 @@ class SearchService:
     ) -> list[Paper]:
         if not text:
             return []
+        if count < 0 or count > MAX_PAPER_RESULTS:
+            raise ValueError(f"count must be between 0 and {MAX_PAPER_RESULTS}")
         filters = filters or Filters()
         searcher, hits = self._search(text, filters, offset + count, structured)
         papers = [self._paper(searcher.doc(addr), score) for score, addr in hits]

@@ -43,6 +43,12 @@ def test_mcp_rejects_overlong_text():
     _call(mcp, "suggest_journals", text="x" * 10)
 
 
+def test_mcp_rejects_more_than_maximum_papers():
+    mcp = build_mcp(_StubService())
+    with pytest.raises(ToolError, match="between 0 and 200"):
+        _call(mcp, "find_similar_papers", text="x", count=201)
+
+
 def test_mcp_concurrency_cap_rejects_when_busy():
     import threading
 

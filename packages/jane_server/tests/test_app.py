@@ -85,6 +85,11 @@ def test_suggest_journals_rest(client):
     assert data[0]["citedness"] == 4.25
 
 
+def test_similar_papers_rest_rejects_more_than_maximum(client):
+    r = client.post("/api/similar_papers", json={"text": "heart", "count": 201})
+    assert r.status_code == 422
+
+
 def test_web_suggestions(client):
     r = client.post(
         "/suggestions", data={"text": "heart cardiac myocardial therapy", "action": "journals"}

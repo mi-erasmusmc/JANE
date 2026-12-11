@@ -9,6 +9,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException, Request
 from jane_core.filters import Filters
 from jane_core.models import Author, EMail, Journal, Paper
+from jane_core.search_service import MAX_PAPER_RESULTS
 from pydantic import BaseModel, Field
 
 from ..logging_metrics import log_metrics
@@ -46,8 +47,8 @@ class SuggestRequest(BaseModel):
 class SimilarRequest(BaseModel):
     text: str
     filter: FilterModel = Field(default_factory=FilterModel)
-    count: int = 20
-    offset: int = 0
+    count: int = Field(default=20, ge=0, le=MAX_PAPER_RESULTS)
+    offset: int = Field(default=0, ge=0)
     structured: bool = False
 
 

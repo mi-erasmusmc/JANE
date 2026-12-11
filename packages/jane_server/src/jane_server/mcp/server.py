@@ -12,7 +12,7 @@ import threading
 from collections.abc import Iterator
 
 from jane_core.filters import Filters
-from jane_core.search_service import SearchService
+from jane_core.search_service import MAX_PAPER_RESULTS, SearchService
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
@@ -93,6 +93,8 @@ def build_mcp(
         )
     )
     def find_similar_papers(text: str, ctx: Context, count: int = 20) -> list[dict]:
+        if count < 0 or count > MAX_PAPER_RESULTS:
+            raise ToolError(f"count must be between 0 and {MAX_PAPER_RESULTS}")
         with _guard(text), log_metrics("mcp_find_similar_papers") as m:
             results = search_service.find_similar_papers(text, Filters(), count=count)
             m["results"] = len(results)

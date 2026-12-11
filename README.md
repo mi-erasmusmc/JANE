@@ -281,7 +281,7 @@ curl -s localhost:8000/api/suggest_journals -H 'content-type: application/json' 
 curl -s localhost:8000/api/suggest_authors -H 'content-type: application/json' \
   -d '{"text": "CRISPR-Cas9 genome editing in zebrafish embryos"}'
 
-# Find similar papers (MoreLikeThis), paginated:
+# Find similar papers (MoreLikeThis), paginated; `count` is capped at 200:
 curl -s localhost:8000/api/similar_papers -H 'content-type: application/json' \
   -d '{"text": "deep learning for retinal image segmentation", "count": 20, "offset": 0}'
 ```
