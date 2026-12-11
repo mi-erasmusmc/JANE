@@ -1,7 +1,6 @@
 """Stage 2 orchestration entry point (`jane-index`). See MODERNIZATION_PLAN.md section 6.
 
 Steps: read SQLite -> load journal metadata -> filter (inclusion) -> build Tantivy index
--> (optionally) tar + upload jane-index.tar via SFTP -> (optionally) call the deploy webhook.
 Config via env / CLI flags (no hardcoded paths).
 """
 
@@ -71,14 +70,6 @@ def build(args) -> int:
         conn.close()
     print(f"{datetime.datetime.now():%H:%M:%S}\tIndexed {count} documents")
 
-    if args.upload:
-        from .package_upload import package_and_upload, trigger_deploy
-
-        print("Packaging + uploading jane-index.tar via SFTP")
-        print(f"Uploaded {package_and_upload(args.out)}")
-        result = trigger_deploy()
-        if result is not None:
-            print(f"Deploy webhook response:\n{result}")
     return count
 
 
@@ -86,11 +77,6 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="jane-index", description="Build the JANE Tantivy index.")
     parser.add_argument("--sqlite", default=os.environ.get("JANE_SQLITE", "PubMed.sqlite"))
     parser.add_argument("--out", default=os.environ.get("JANE_INDEX_OUT", "index"))
-    parser.add_argument(
-        "--upload",
-        action="store_true",
-        help="Tar the index and upload jane-index.tar via SFTP (JANE_SFTP_* env vars).",
-    )
     parser.add_argument("--offline", action="store_true", help="Skip metadata downloads.")
     parser.add_argument("--limit", type=int, default=None, help="Cap rows (for testing).")
     parser.add_argument("--heap", type=int, default=1_000_000_000)

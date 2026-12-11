@@ -24,14 +24,14 @@ JANE runs on two kinds of machine, backed by one shared library:
   `SearchService`, and response models. Used by both the indexer and the server.
 - **`jane_indexer`** (heavy box) — the `jane-index` command. Reads `PubMed.sqlite` plus
   freshly downloaded journal metadata, applies inclusion rules, and builds a **portable
-  Tantivy index directory**. Optionally tars it (`jane-index.tar`) and uploads it via SFTP.
+  Tantivy index directory**.
 - **`jane_server`** (lightweight box) — a FastAPI app that opens a local copy of the index
   and serves three faces over the same port: a **web UI**, a **REST API**, and an **MCP
   endpoint**. It runs as a single Uvicorn worker, typically in a Docker container.
 
 The index is a plain directory, so building (expensive, monthly) and serving (cheap, always
-on) are fully decoupled: the heavy box builds and uploads `jane-index.tar`; a deploy (webhook) unpacks it on the
-lightweight box and restarts the container.
+on) are fully decoupled. Transfer and deployment of the built index are handled outside this
+repository.
 
 
 Repository layout
@@ -43,7 +43,7 @@ packages/
   jane_indexer/   # `jane-index` CLI (build the index)
   jane_server/    # FastAPI web UI + REST + MCP
 Dockerfile        # container image for the server
-.env.example      # example settings (server and indexer upload)
+.env.example      # example settings (server and indexer)
 tests/parity/     # legacy-vs-modern parity harness (cutover gate)
 legacy/           # original PHP/Java sources (reference only)
 MODERNIZATION_PLAN.md
@@ -62,7 +62,7 @@ Prerequisites
 - **[uv](https://docs.astral.sh/uv/)** — install with `curl -LsSf https://astral.sh/uv/install.sh | sh`
 - For building a full index: a **`PubMed.sqlite`** database (see Step 1) and outbound internet
   access to download journal metadata.
-- For production deploy: SFTP credentials for the index upload, and Docker on the server.
+- For production deploy: a way to transfer the built index, and Docker on the server.
 
 
 Quick start (local, end to end)
@@ -123,7 +123,7 @@ To produce it:
 1. Run the companion project
    [PubMedToSqlite](https://github.com/schuemie/PubMedToSqlite) to download the XML files, parse them, and load them 
    into the SQLite database.
-2Place the resulting file at the repo root as `PubMed.sqlite` for local testing, or on the
+2. Place the resulting file at the repo root as `PubMed.sqlite` for local testing, or on the
    indexing box at the path given by `JANE_SQLITE` (see Step 3).
 
 > The file is large (tens of GB) and is git-ignored. Full aggregation over it is slow — use
@@ -161,14 +161,14 @@ The `jane-index` command runs the full build pipeline:
    - **MEDLINE-indexed** ISSNs from NLM's [`J_Medline.txt`](https://ftp.ncbi.nlm.nih.gov/pubmed/J_Medline.txt) journal list
    - **2-year mean citedness** from the [OpenAlex snapshot](https://help.openalex.org/tutorials/download-the-snapshot/) `sources` entity, linked by ISSN (preferred) or ISSN-L; if several sources share an ISSN, the one with the most works wins
 3. Build the Tantivy index directory.
-4. Optionally tar the index as `jane-index.tar`, upload it via SFTP, and call the deploy webhook.
+4. Transfer the built index to the server using the deployment process.
 
 ```bash
 # Full build with live metadata downloads:
 uv run jane-index --sqlite PubMed.sqlite --out index-$(date +%Y-%m)
 
-# Build, tar, and upload jane-index.tar via SFTP (JANE_SFTP_* env vars) in one shot:
-uv run jane-index --sqlite /var/jane/PubMed.sqlite --out /var/jane/index --upload
+# Build the production index:
+uv run jane-index --sqlite /var/jane/PubMed.sqlite --out /var/jane/index
 ```
 
 Flags (all have `JANE_*` env-var equivalents):
@@ -177,7 +177,6 @@ Flags (all have `JANE_*` env-var equivalents):
 |------|---------|---------|---------|
 | `--sqlite` | `JANE_SQLITE` | `PubMed.sqlite` | Input database path |
 | `--out` | `JANE_INDEX_OUT` | `index` | Output index directory |
-| `--upload` | — | off | Tar the index and upload `jane-index.tar` via SFTP |
 | `--offline` | — | off | Skip metadata downloads (everything not-OA / not-indexed / no citedness) |
 | `--limit` | — | *(none)* | Cap rows read — for testing only |
 | `--heap` | — | `1_000_000_000` | Tantivy writer heap (bytes) |
@@ -369,11 +368,9 @@ root); Apache on the server terminates HTTPS and applies the per-IP rate limit.
 **Heavy box (indexing), monthly:**
 
 1. `uv sync --package jane-indexer`.
-2. Set `JANE_SQLITE`, `JANE_INDEX_OUT` and the `JANE_SFTP_*` settings (see `.env.example`;
-   SFTP is used instead of cloud credentials).
-3. Schedule `uv run jane-index --upload` monthly (e.g. with cron). It builds the index, uploads
-   `jane-index.tar` (always the same name; the receiving bucket is versioned), and, if
-   `JANE_DEPLOY_WEBHOOK_URL` is set, calls the deploy webhook and prints its response.
+2. Set `JANE_SQLITE` and `JANE_INDEX_OUT` (see `.env.example`).
+3. Schedule `uv run jane-index` monthly (e.g. with cron), then transfer the resulting index
+   directory using the deployment process.
 
 **Lightweight box (serving):**
 
@@ -395,10 +392,6 @@ Server (`jane_server`, `JANE_` prefix, read from the environment or a `.env` fil
 | `JANE_HOST` / `JANE_PORT` | `127.0.0.1` / `8000` | Bind address/port used by `python -m jane_server` (the Docker image sets host `0.0.0.0`) |
 | `JANE_MCP_MAX_CONCURRENCY` | `4` | Max MCP tool calls running at once; others get a "server busy" error |
 | `JANE_MCP_MAX_ABSTRACT_CHARS` | `10000` | Max length of pasted text accepted by MCP tools |
-
-Indexer upload settings (`jane-index --upload`): `JANE_SFTP_HOST`, `JANE_SFTP_PORT` (22),
-`JANE_SFTP_USER`, `JANE_SFTP_PASSWORD` and/or `JANE_SFTP_KEY_FILE`, `JANE_SFTP_REMOTE_DIR` (`.`),
-and optionally `JANE_DEPLOY_WEBHOOK_URL`.
 
 Indexer environment variables are listed in the Step 3 table.
 

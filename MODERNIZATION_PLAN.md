@@ -194,7 +194,7 @@ This signature behavior is preserved.
 | `legacy/JaneServer/.../IndexSearcherPool.java` | Replace with Tantivy open/reopen → `jane_server/index_manager.py`. |
 | `legacy/JaneServer/.../dataClasses/*.java` | Port data models → `jane_core/models.py`; **drop `ai`/`airank`** from `Journal`. |
 | `legacy/JaneServer/.../indexConstruction/JournalIndexer.java` | Port fields + inclusion rules → `jane_indexer/{build_index,inclusion}.py`; **drop `loadEigenFactorData`**. |
-| `legacy/JaneServer/.../indexConstruction/JaneMasterIndexingScript.java` | Port to Stage 2 → `jane_indexer/cli.py` (+ `package_upload.py`); keep SQLite source; drop Eigenfactor; add S3 packaging/upload. |
+| `legacy/JaneServer/.../indexConstruction/JaneMasterIndexingScript.java` | Port to Stage 2 → `jane_indexer/cli.py`; keep SQLite source; drop Eigenfactor. |
 | `legacy/JaneServer/.../medline/*` | Read existing `PubMed.sqlite` schema → `jane_indexer/sqlite_source.py`. |
 | `legacy/JaneClient/JaneSuggestions.php` (AI bar), `legacy/JaneClient/articleinfluence.html` | **Remove Article Influence** (nothing to port). |
 | `legacy/JaneClient/*.php`, `legacy/JaneClient/faq.php` | Port to Jinja2 → `jane_server/routes/web.py` + `jane_server/templates/`; update FAQ (remove AI; keep monthly-update note). |
@@ -219,7 +219,7 @@ share one implementation (guards the #1 risk in IMPLEMENTATION_NOTES.md §0).
 packages/
   jane_core/     # shared: text (analyzer), schema, mlt, search_service, filters, models
   jane_indexer/  # heavy box (Stage 2): sqlite_source, journal_metadata, inclusion,
-                 #   build_index, package_upload, cli   (console script: `jane-index`)
+                 #   build_index, cli   (console script: `jane-index`)
   jane_server/   # light box: app, config, index_manager, routes/{web,api,admin},
                  #   mcp/server, templates/, static/
 deploy/
@@ -238,7 +238,7 @@ IMPLEMENTATION_NOTES.md. Constants already captured in code: `STOPWORDS`, `MAX_Q
 | Phase | Files |
 |-------|-------|
 | 1 Core search | `jane_core/{text,schema,mlt,search_service,filters,models}.py` |
-| 2 Indexer | `jane_indexer/{sqlite_source,journal_metadata,inclusion,build_index,package_upload,cli}.py` |
+| 2 Indexer | `jane_indexer/{sqlite_source,journal_metadata,inclusion,build_index,cli}.py` |
 | 3 REST API | `jane_server/routes/api.py`, `jane_server/app.py`, `jane_core/models.py` |
 | 4 MCP | `jane_server/mcp/server.py` |
 | 5 Frontend | `jane_server/routes/web.py`, `jane_server/templates/`, `jane_server/static/` |

@@ -83,20 +83,3 @@ def test_compute_journal_sets(tmp_path):
     assert "Active J" in valid and "Old J" in valid  # both >=20 in 10y window
     assert "Tiny J" not in valid  # <20
     assert "Active J" in recent_set and "Old J" not in recent_set
-
-
-def test_tarball_roundtrip_preserves_index(tmp_path):
-    from jane_indexer.package_upload import ARTIFACT_NAME, extract_tarball, make_tarball
-
-    meta = JournalMetadata(open_access_issns={"1111-2222"})
-    build_index(
-        [_make_citation(1, "Jour A", ["Journal Article"])],
-        meta,
-        str(tmp_path / "idx"),
-        valid_journals={"Jour A"},
-    )
-    archive = make_tarball(str(tmp_path / "idx"), str(tmp_path / ARTIFACT_NAME))
-    extract_tarball(archive, str(tmp_path / "restored"))
-    idx = tantivy.Index.open(str(tmp_path / "restored"))
-    svc = SearchService(idx, min_doc_freq=1)
-    assert [p.pmid for p in svc.find_similar_papers("cancer tumor cell growth")] == ["1"]
